@@ -429,7 +429,7 @@ private fun SynesthesiaApp(player: ExoPlayer, openPlayerRequest: Boolean, consum
                     if (selected != null) PlayerSheet(selected!!, playing,
                         { if(player.isPlaying) player.pause() else player.play() },
                         {player.seekToPreviousMediaItem()}, {player.seekToNextMediaItem()},
-                        {expandedPlayer=false}, player, tracks, displayedPalette, glassHaze,
+                        {expandedPlayer=false}, player, tracks, displayedPalette,
                         { equalizerOpen=true }, lightTheme)
                 }
                 // Queue is drawn first; the compact island is drawn above it, just like the website z-index stack.
@@ -689,14 +689,13 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
             .animateContentSize(spring(dampingRatio=.62f, stiffness=340f))
             .graphicsLayer { this.scaleX = podScaleX; this.scaleY = podScaleY }
             .glassOnly { shadow(20.dp, podShape, ambientColor=podA.copy(.22f), spotColor=podC.copy(.12f)) }
-            .liquidEdge(strengthDp = 13f)
-            // Clip BEFORE the backdrop effect and again afterwards: this prevents Haze's
-            // rectangular capture layer from leaking beyond the pill's rounded silhouette.
+            .liquidEdge(strengthDp = 7f)
+            // Clip before and after backdrop sampling so the live lens stays inside the pill.
             .clip(podShape)
-            .glassBackdrop(hazeState, 14.dp, 0.018f)
+            .glassBackdrop(hazeState, 8.dp, 0.012f)
             .clip(podShape)
             // Website material: dark translucent base, liquid fill, ambient tint and gloss.
-            .glassOnly { background(Color(0xFF0E0E18).copy(.42f)) }
+            .glassOnly { background(Color(0xFF0E0E18).copy(.34f)) }
             .glassOnly { background(Brush.linearGradient(listOf(Color.White.copy(.14f),Color.White.copy(.04f),Color(0xFF141222).copy(.38f)))) }
             .glassOnly { background(Brush.radialGradient(listOf(podA.copy(.16f),Color.Transparent),radius=460f,center=androidx.compose.ui.geometry.Offset(70f,70f))) }
             .glassOnly { background(Brush.radialGradient(listOf(podB.copy(.14f),Color.Transparent),radius=360f,center=androidx.compose.ui.geometry.Offset(330f,120f))) }
@@ -812,12 +811,12 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
             Box(
                 Modifier.fillMaxSize()
                     .glassOnly { shadow(28.dp,organicShape,ambientColor=accent.copy(.20f),spotColor=Color.Black.copy(.56f)) }
-                    .liquidEdge(cornerRadius=46.dp, strengthDp=10f)
+                    .liquidEdge(cornerRadius=46.dp, strengthDp=8f)
                     .clip(organicShape)
-                    .glassBackdrop(hazeState, 14.dp, 0.018f)
+                    .glassBackdrop(hazeState, 12.dp, 0.012f)
                     .clip(organicShape)
                     // Darker material keeps list content legible while retaining the blurred background.
-                    .glassOnly { background(Color(0xFF0E0E18).copy(.42f)) }
+                    .glassOnly { background(Color(0xFF0E0E18).copy(.38f)) }
                     .glassOnly { background(Brush.linearGradient(listOf(Color.White.copy(.14f),Color.White.copy(.04f),Color(0xFF141222).copy(.38f)))) }
                     .glassOnly { background(Brush.radialGradient(listOf(palette.first.copy(.16f),Color.Transparent),radius=460f,center=androidx.compose.ui.geometry.Offset(500f,1200f))) }
                     .glassOnly { background(Brush.radialGradient(listOf(palette.second.copy(.14f),Color.Transparent),radius=360f,center=androidx.compose.ui.geometry.Offset(0f,0f))) }
@@ -953,7 +952,6 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
     player: ExoPlayer,
     queue: List<LocalTrack>,
     palette: Triple<Color,Color,Color>,
-    hazeState: HazeState,
     openEqualizer: () -> Unit,
     lightTheme: Boolean
 ) {
@@ -966,7 +964,8 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
     val playerText = if (lightTheme) Color(0xFF211D2A) else White
     val playerMuted = if (lightTheme) Color(0xFF625B6D) else Muted
     val playerSurface = if (lightTheme) Color(0xFFF7F4FA) else Color(0xFF171522)
-    val playerSurfaceStrong = if (lightTheme) Color(0xFFF0ECF5) else if (lightTheme) Color(0xF7F3FAFC) else Color(0xE910101B)
+    val playerSurfaceStrong = if (lightTheme) Color(0xFFF0ECF5) else Color(0xE910101B)
+    val playerGlassHaze = remember { HazeState() }
     val playerStroke = if (lightTheme) Color(0xFF51465F).copy(.16f) else Color.White.copy(.20f)
     LaunchedEffect(player) {
         while (true) {
@@ -982,15 +981,20 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
             animation=tween(1500),repeatMode=androidx.compose.animation.core.RepeatMode.Reverse
         ),label="player-pod-tether-pulse")
     Box(Modifier.fillMaxSize()) {
-        // Artwork-derived atmosphere sits behind the same liquid surface used by the website.
-        if (!GlassPrefs.enabled) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(.42f), if (lightTheme) Color(0xFFF7F4FA) else Color(0xFF0A0A14)))))
-        if (GlassPrefs.enabled && track.artwork != null) {
-            AsyncImage(model=track.artwork, contentDescription=null, contentScale=ContentScale.Crop,
-                modifier=Modifier.fillMaxSize().blur(64.dp), alpha=.48f)
+        // Dedicated backdrop source: the player glass samples the artwork and its atmosphere,
+        // not the Home/Library page behind the sheet.
+        Box(Modifier.fillMaxSize().haze(state = playerGlassHaze)) {
+            if (!GlassPrefs.enabled) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(.42f), if (lightTheme) Color(0xFFF7F4FA) else Color(0xFF0A0A14)))))
+            }
+            if (GlassPrefs.enabled && track.artwork != null) {
+                AsyncImage(model=track.artwork, contentDescription=null, contentScale=ContentScale.Crop,
+                    modifier=Modifier.fillMaxSize().blur(38.dp), alpha=.58f)
+            }
+            if (GlassPrefs.enabled) Box(Modifier.fillMaxSize().background(Brush.radialGradient(
+                listOf(Color(0xFF7655A8).copy(.22f), (if (lightTheme) Color(0xFFF8F5FC) else Color(0xFF080812)).copy(.38f), Color.Transparent), radius=1100f
+            )))
         }
-        if (GlassPrefs.enabled) Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-            listOf(Color(0xFF7655A8).copy(.22f), (if (lightTheme) Color(0xFFF8F5FC) else Color(0xFF080812)).copy(.38f), Color.Transparent), radius=1100f
-        )))
         // The website hides the mini-player and navigation while expanded. Respect the status-bar/notch inset.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf((if (lightTheme) Color.White else Color.Black).copy(.22f),Color.Transparent,Color.Transparent))).clickable(onClick=close))
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1000,11 +1004,11 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
             Column(
                 Modifier.align(Alignment.TopCenter).padding(top=topInset + 10.dp).fillMaxWidth().height(expandedHeight).padding(horizontal=12.dp).widthIn(max=440.dp)
                     .glassOnly { shadow(26.dp,panelShape,ambientColor=accent.copy(.22f),spotColor=Color.Black.copy(.46f)) }
-                    .liquidEdge(cornerRadius=48.dp, strengthDp=13f)
+                    .liquidEdge(cornerRadius=48.dp, strengthDp=8f)
                     .clip(panelShape)
-                    .glassBackdrop(hazeState,14.dp,0.018f)
+                    .glassBackdrop(playerGlassHaze,10.dp,0.012f)
                     .clip(panelShape)
-                    .glassOnly { background(Color(0xFF0E0E18).copy(.42f)) }
+                    .glassOnly { background((if (lightTheme) Color(0xFFF7F4FA) else Color(0xFF0E0E18)).copy(if (lightTheme) .40f else .34f)) }
                     .flatOnly { background(playerSurface.copy(.99f)) }
                     .glassOnly { background(Brush.linearGradient(listOf(Color.White.copy(.14f),Color.White.copy(.04f),Color(0xFF141222).copy(.38f)))) }
                     .glassOnly { border(1.dp,Brush.verticalGradient(listOf(Color.White.copy(.42f),Color.White.copy(.17f),Color.White.copy(.07f))),panelShape) }
@@ -1040,7 +1044,14 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
                             Box(Modifier.fillMaxSize().border(1.dp,playerStroke,RoundedCornerShape(38.dp)))
                         }
                         androidx.compose.animation.AnimatedVisibility(visible=smartQueueOpen, modifier=Modifier.align(Alignment.Center), enter=fadeIn(tween(180))+androidx.compose.animation.scaleIn(tween(220)), exit=fadeOut(tween(130))) {
-                            Column(Modifier.fillMaxSize().clip(RoundedCornerShape(34.dp)).background(if (lightTheme) Color(0xF7F3FAFC) else Color(0xE910101B)).border(1.dp,playerStroke,RoundedCornerShape(38.dp)).padding(14.dp)) {
+                            Column(Modifier.fillMaxSize()
+                                .liquidEdge(cornerRadius=34.dp, strengthDp=6f)
+                                .clip(RoundedCornerShape(34.dp))
+                                .glassBackdrop(playerGlassHaze,8.dp,0.010f)
+                                .clip(RoundedCornerShape(34.dp))
+                                .background((if (lightTheme) Color(0xFFF7F4FA) else Color(0xFF10101B)).copy(if (lightTheme) .48f else .38f))
+                                .border(1.dp,playerStroke,RoundedCornerShape(34.dp))
+                                .padding(14.dp)) {
                                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                                     Column { Text("SMART QUEUE",color=accent,fontSize=10.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold); Text("Playing next",color=playerText,fontSize=18.sp,fontWeight=FontWeight.Bold) }
                                     IconButton(onClick={smartQueueOpen=false}) { Icon(Icons.Rounded.Close,"Close queue",tint=playerText) }
@@ -1097,8 +1108,13 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
                     IconButton(onClick={repeat=(repeat+1)%3;player.repeatMode=repeat},modifier=Modifier.size(42.dp)) { Icon(Icons.Rounded.Repeat,"Repeat",tint=if(repeat!=Player.REPEAT_MODE_OFF)accent else Muted,modifier=Modifier.size(21.dp)) }
                 }
                 // Website's compact Up Next pill: a real preview of the next queued song.
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(.055f)).border(1.dp,Color.White.copy(.12f),RoundedCornerShape(999.dp))
+                Row(Modifier.fillMaxWidth()
+                    .liquidEdge(cornerRadius=999.dp, strengthDp=4f)
+                    .clip(RoundedCornerShape(999.dp))
+                    .glassBackdrop(playerGlassHaze,6.dp,0.008f)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background((if (lightTheme) Color.White else Color(0xFF10101B)).copy(if (lightTheme) .30f else .34f))
+                    .border(1.dp,playerStroke,RoundedCornerShape(999.dp))
                     .clickable { smartQueueOpen = !smartQueueOpen }
                     .padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     if(nextTrack?.artwork!=null) Artwork(nextTrack.artwork,38) else Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(.08f)),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Album,null,tint=playerMuted)}
