@@ -39,42 +39,99 @@ fun Modifier.glassBackdrop(state: HazeState, blur: Dp, noise: Float): Modifier =
             blurRadius = blur
             backgroundColor = Color.Transparent
             noiseFactor = noise
+            // Downsampled capture is deliberate: it keeps the backdrop cost bounded on mid-range GPUs.
             inputScale = HazeInputScale.Fixed(0.66f)
         }
     }
 
+/*
+ * Edge-focused liquid lens for Android 13+.
+ *
+ * The backdrop itself is supplied by Haze. This shader only adds the optical layer:
+ * seven nearby spectral samples, a rounded-rectangle meniscus, a restrained directional
+ * rim highlight and subtle static grain. The center exits early, so the expensive samples
+ * are evaluated only near the glass boundary. Older Android versions retain the Haze/tint
+ * material without the AGSL lens.
+ */
 private const val EDGE_AGSL = """
 uniform shader content;
 uniform float2 size;
 uniform float radius;
 uniform float strength;
+uniform float dispersion;
+uniform float grain;
+
+float hash21(float2 p) {
+    return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
+}
+
 half4 main(float2 p) {
-    float2 c = size * 0.5;
-    float2 q = abs(p - c) - (c - float2(radius));
-    float d = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
-    float2 s = sign(p - c);
-    float2 g = (q.x > 0.0 && q.y > 0.0) ? normalize(q) * s : (q.x > q.y ? float2(s.x, 0.0) : float2(0.0, s.y));
-    float depth = clamp(-d / 24.0, 0.0, 1.0);
-    float bend = pow(1.0 - depth, 3.0);
-    float2 off = g * bend * strength;
-    half4 col;
-    col.r = content.eval(p - off).r;
-    col.g = content.eval(p - off * 1.07).g;
-    col.b = content.eval(p - off * 1.14).b;
-    col.a = content.eval(p - off).a;
-    float rim = smoothstep(2.2, 0.0, abs(d + 1.2));
-    float light = 0.45 + 0.55 * dot(g, normalize(float2(-0.6, -0.8)));
-    col.rgb += half3(rim * light * 0.38) * col.a;
-    return col;
+    half4 base = content.eval(p);
+    float2 center = size * 0.5;
+    float2 q = abs(p - center) - (center - float2(radius));
+    float sd = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+
+    // Keep the lens concentrated around the silhouette; the inner surface stays optically calm.
+    float edge = 1.0 - clamp(max(-sd, 0.0) / 27.0, 0.0, 1.0);
+    if (edge <= 0.002) {
+        return base;
+    }
+
+    float2 side = sign(p - center);
+    float2 normal;
+    if (q.x > 0.0 && q.y > 0.0) {
+        normal = normalize(max(q, float2(0.0))) * side;
+    } else if (q.x > q.y) {
+        normal = float2(side.x, 0.0);
+    } else {
+        normal = float2(0.0, side.y);
+    }
+
+    float lens = edge * edge;
+    float2 offset = normal * strength * lens;
+    float spread = dispersion;
+
+    // Seven close samples form a restrained red-to-violet dispersion band.
+    half4 s0 = content.eval(p - offset * (1.0 - spread * 0.42));
+    half4 s1 = content.eval(p - offset * (1.0 - spread * 0.28));
+    half4 s2 = content.eval(p - offset * (1.0 - spread * 0.14));
+    half4 s3 = content.eval(p - offset);
+    half4 s4 = content.eval(p - offset * (1.0 + spread * 0.14));
+    half4 s5 = content.eval(p - offset * (1.0 + spread * 0.28));
+    half4 s6 = content.eval(p - offset * (1.0 + spread * 0.42));
+
+    half3 spectral = half3(
+        s0.r * 0.58 + s1.r * 0.42,
+        s2.g * 0.25 + s3.g * 0.50 + s4.g * 0.25,
+        s5.b * 0.42 + s6.b * 0.58
+    );
+    half3 rgb = base.rgb + (spectral - base.rgb) * (lens * 0.76);
+
+    // Directional specular rim plus a softer inner reflection.
+    float light = max(dot(normal, normalize(float2(-0.68, -0.74))), 0.0);
+    float rim = exp(-abs(sd + 0.8) * 0.72);
+    float innerRim = exp(-abs(sd + 3.6) * 0.34);
+    float highlight = rim * (0.12 + 0.22 * light) + innerRim * 0.035;
+
+    // Screen-space grain is stable (not animated) and intentionally almost invisible.
+    float micrograin = (hash21(floor(p)) - 0.5) * grain * edge;
+    rgb += half3(highlight + micrograin);
+    return half4(rgb, base.a);
 }
 """
 
 /**
- * Edge-only lens refraction (Android 13+): bends the already-composited glass (blurred backdrop + tint)
- * near the silhouette, adds slight colour fringing and a lit specular rim. The flat centre is untouched.
- * Place it OUTSIDE (before) the clip/backdrop modifiers. No-op below API 33 or when glass is OFF.
+ * Adds the optical edge to a Haze-backed glass surface.
+ *
+ * Keep [strengthDp] modest on mid-range devices. The seven shader taps run only within the
+ * outer 27dp lens band; the center returns the already-composited backdrop without resampling.
  */
-fun Modifier.liquidEdge(cornerRadius: Dp? = null, strengthDp: Float = 14f): Modifier {
+fun Modifier.liquidEdge(
+    cornerRadius: Dp? = null,
+    strengthDp: Float = 7f,
+    dispersionStrength: Float = 0.34f,
+    grainStrength: Float = 0.010f
+): Modifier {
     if (!GlassPrefs.enabled || Build.VERSION.SDK_INT < 33) return this
     return composed {
         var size by remember { mutableStateOf(IntSize.Zero) }
@@ -88,6 +145,8 @@ fun Modifier.liquidEdge(cornerRadius: Dp? = null, strengthDp: Float = 14f): Modi
                     shader.setFloatUniform("size", size.width.toFloat(), size.height.toFloat())
                     shader.setFloatUniform("radius", r.coerceAtMost(minOf(size.width, size.height) / 2f))
                     shader.setFloatUniform("strength", strengthDp * density.density)
+                    shader.setFloatUniform("dispersion", dispersionStrength.coerceIn(0f, 1f))
+                    shader.setFloatUniform("grain", grainStrength.coerceIn(0f, 0.04f))
                     renderEffect = AndroidRenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
                 }
             }
