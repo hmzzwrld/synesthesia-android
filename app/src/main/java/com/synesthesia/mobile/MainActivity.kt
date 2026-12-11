@@ -942,6 +942,22 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
     }
 }
 
+/**
+ * The expanded player uses a full-resolution Haze capture. A reduced 0.66 input scale
+ * can expose the downsampled capture bounds as a vertical slab on some GPU/device combos.
+ */
+private fun Modifier.playerGlassBackdrop(state: HazeState, blur: androidx.compose.ui.unit.Dp, noise: Float): Modifier =
+    if (!GlassPrefs.enabled) {
+        background(Color(0xFF181624).copy(alpha = 0.96f))
+    } else {
+        hazeChild(state = state) {
+            blurRadius = blur
+            backgroundColor = Color.Transparent
+            noiseFactor = noise
+            inputScale = HazeInputScale.Fixed(1f)
+        }
+    }
+
 @Composable private fun PlayerSheet(
     track: LocalTrack,
     playing: Boolean,
@@ -1006,7 +1022,7 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
                     .glassOnly { shadow(26.dp,panelShape,ambientColor=accent.copy(.22f),spotColor=Color.Black.copy(.46f)) }
                     .liquidEdge(cornerRadius=48.dp, strengthDp=8f)
                     .clip(panelShape)
-                    .glassBackdrop(playerGlassHaze,10.dp,0.012f)
+                    .playerGlassBackdrop(playerGlassHaze,10.dp,0.012f)
                     .clip(panelShape)
                     .glassOnly { background((if (lightTheme) Color(0xFFF7F4FA) else Color(0xFF0E0E18)).copy(if (lightTheme) .40f else .34f)) }
                     .flatOnly { background(playerSurface.copy(.99f)) }
@@ -1047,7 +1063,7 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
                             Column(Modifier.fillMaxSize()
                                 .liquidEdge(cornerRadius=34.dp, strengthDp=6f)
                                 .clip(RoundedCornerShape(34.dp))
-                                .glassBackdrop(playerGlassHaze,8.dp,0.010f)
+                                .playerGlassBackdrop(playerGlassHaze,8.dp,0.010f)
                                 .clip(RoundedCornerShape(34.dp))
                                 .background((if (lightTheme) Color(0xFFF7F4FA) else Color(0xFF10101B)).copy(if (lightTheme) .48f else .38f))
                                 .border(1.dp,playerStroke,RoundedCornerShape(34.dp))
