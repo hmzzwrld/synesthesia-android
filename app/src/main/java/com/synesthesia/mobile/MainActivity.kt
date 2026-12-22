@@ -357,8 +357,8 @@ private fun SynesthesiaApp(player: ExoPlayer, openPlayerRequest: Boolean, consum
                 Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=16.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top=12.dp,bottom=14.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
                         Column {
-                            Text("SYNESTHESIA", color=White, fontSize=17.sp, fontWeight=FontWeight.Black, letterSpacing=3.sp)
-                            Text("YOUR SOUND. YOUR WORLD.", color=Muted, fontSize=9.sp, letterSpacing=2.sp)
+                            Text("veX", color=White, fontSize=22.sp, fontWeight=FontWeight.Black, letterSpacing=1.2.sp)
+                            Text("BEYOND THE SOUND.", color=Muted, fontSize=9.sp, letterSpacing=2.sp)
                         }
                         IconButton(onClick={ settingsOpen = true }) {
                             Icon(Icons.Rounded.Settings, "Settings", tint=ambientPalette.first)
@@ -904,7 +904,7 @@ private fun SynesthesiaApp(player: ExoPlayer, openPlayerRequest: Boolean, consum
                                         SettingsCard("Atmosphere", "Album-reactive colours") {
                                             Text("Album artwork colours are used automatically. Use the atmosphere controls on the mini-player to switch palettes.", color=Muted, fontSize=13.sp)
                                         }
-                                        SettingsCard("Appearance", "SYNESTHESIA liquid glass") {
+                                        SettingsCard("Appearance", "veX appearance") {
                                             Text("Choose your interface theme", color=Muted, fontSize=13.sp)
                                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(.06f)).padding(4.dp), horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                                 listOf(false to "Dark", true to "Light").forEach { (light,label) ->
@@ -914,7 +914,7 @@ private fun SynesthesiaApp(player: ExoPlayer, openPlayerRequest: Boolean, consum
                                                 }
                                             }
                                         }
-                                        SettingsCard("Glass", "Liquid glass effects") {
+                                        SettingsCard("Interface style", "Visual effects") {
                                             Text("Glass On is the optimal app experience. Glass Off makes the app fully flat and lighter on battery.", color=Muted, fontSize=13.sp)
                                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(.06f)).padding(4.dp), horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                                 listOf(true to "Glass On", false to "Glass Off").forEach { (on,label) ->
@@ -1060,4 +1060,4 @@ private fun formatDuration(ms: Long): String {
 @Composable private fun SectionHeader(kicker:String,title:String){Row(Modifier.fillMaxWidth().padding(top=3.dp,bottom=7.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Bottom){Text(kicker,color=Muted,fontSize=9.sp,letterSpacing=1.5.sp);Text(title,color=Lavender,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)}}
 @Composable private fun EmptyCard(message:String){GlassCard(Modifier.fillMaxWidth().padding(bottom=5.dp)){Text(message,color=Muted,fontSize=12.sp,modifier=Modifier.padding(16.dp))}}
 @Composable private fun GlassCard(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){Column(modifier.glassSurface(RoundedCornerShape(22.dp),isDarkTheme=true).padding(14.dp),content=content)}
-@Composable private fun PermissionPrompt(request:()->Unit){Box(Modifier.fillMaxSize().background(Ink.copy(.96f)).padding(28.dp),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Rounded.LibraryMusic,null,tint=Lavender,modifier=Modifier.size(52.dp));Spacer(Modifier.height(14.dp));Text("Let your music in",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("SYNESTHESIA needs audio access to find and play music stored on your device. Your files stay on your phone.",color=Muted,fontSize=13.sp);Spacer(Modifier.height(18.dp));Button(request,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Allow music access")}}} }
+@Composable private fun PermissionPrompt(request:()->Unit){Box(Modifier.fillMaxSize().background(Ink.copy(.96f)).padding(28.dp),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Rounded.LibraryMusic,null,tint=Lavender,modifier=Modifier.size(52.dp));Spacer(Modifier.height(14.dp));Text("Let your music in",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("veX needs audio access to find and play music stored on your device. Your files stay on your phone.",color=Muted,fontSize=13.sp);Spacer(Modifier.height(18.dp));Button(request,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Allow music access")}}} }
