@@ -6,6 +6,7 @@ on:
     branches: 
               - main 
               - next-update-test
+              - feature/meetube-inspired-vex-ui
 
 permissions:
   contents: write
