@@ -653,133 +653,57 @@ private fun IntroVideoOverlay(onFinished: () -> Unit) {
 @Composable private fun CollectionRow(title:String,subtitle:String,detail:String,art:Uri?,click:()->Unit){ Row(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio=.86f, stiffness=420f)).clickable(onClick=click).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Artwork(art,50);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(title,color=White,fontWeight=FontWeight.SemiBold);Text(subtitle,color=Muted,fontSize=11.sp)};Text(detail,color=Muted,fontSize=10.sp)} }
 @Composable private fun Artwork(uri:Uri?,size:Int){ Box(Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF282139)),contentAlignment=Alignment.Center){ if(uri!=null) AsyncImage(uri,null,Modifier.fillMaxSize()) else Icon(Icons.Rounded.Album,null,tint=Lavender,modifier=Modifier.size((size/2).dp)) } }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable private fun MiniPlayer(track:LocalTrack?,playing:Boolean,player:ExoPlayer,toggle:()->Unit,expand:()->Unit,openQueue:()->Unit,hazeState:HazeState,ambientPalette:Triple<Color,Color,Color>,activeAtmosphere:String,onAtmosphere:(String)->Unit){
-    if(track==null)return
-    val podShape = RoundedCornerShape(999.dp)
-    // A short elastic width pulse mirrors the website's springy island expansion.
-    var trackChanged by remember { mutableStateOf(false) }
-    LaunchedEffect(track.id) {
-        trackChanged = true
-        kotlinx.coroutines.delay(180)
-        trackChanged = false
+@Composable private fun MiniPlayer(track:LocalTrack?,playing:Boolean,player:ExoPlayer,toggle:()->Unit,expand:()->Unit,openQueue:()->Unit,hazeState:HazeState,ambientPalette:Triple<Color,Color,Color>,activeAtmosphere:String,onAtmosphere:(String)->Unit) {
+    if (track == null) return
+    val shape = RoundedCornerShape(50)
+    var progress by remember(track.id) { mutableFloatStateOf(0f) }
+    LaunchedEffect(player, track.id) {
+        while (true) {
+            val duration = player.duration
+            progress = if (duration > 0L) (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
+            kotlinx.coroutines.delay(250)
+        }
     }
-    val podScaleX by animateFloatAsState(
-        targetValue = if(trackChanged) 1.035f else 1f,
-        animationSpec = spring(dampingRatio=.58f, stiffness=420f),
-        label = "pod-elastic-x"
-    )
-    val podScaleY by animateFloatAsState(
-        targetValue = if(trackChanged) .965f else 1f,
-        animationSpec = spring(dampingRatio=.58f, stiffness=420f),
-        label = "pod-elastic-y"
-    )
-    val podA by androidx.compose.animation.animateColorAsState(targetValue=ambientPalette.first, animationSpec=tween(1800), label="pod-album-a")
-    val podB by androidx.compose.animation.animateColorAsState(targetValue=ambientPalette.second, animationSpec=tween(1800), label="pod-album-b")
-    val podC by androidx.compose.animation.animateColorAsState(targetValue=ambientPalette.third, animationSpec=tween(1800), label="pod-album-c")
-    val targetMetaWidth = (track.title.length * 7.1f).coerceIn(100f,140f).dp
-    val metaWidth by animateDpAsState(
-        targetValue = targetMetaWidth,
-        animationSpec = spring(dampingRatio=.62f, stiffness=340f),
-        label = "pod-title-width"
-    )
     Row(
-        Modifier
-            .widthIn(max=390.dp)
-            .wrapContentWidth()
-            .animateContentSize(spring(dampingRatio=.62f, stiffness=340f))
-            .graphicsLayer { this.scaleX = podScaleX; this.scaleY = podScaleY }
-            .glassOnly { shadow(20.dp, podShape, ambientColor=podA.copy(.22f), spotColor=podC.copy(.12f)) }
-            .liquidEdge(strengthDp = 7f)
-            // Clip before and after backdrop sampling so the live lens stays inside the pill.
-            .clip(podShape)
-            .glassBackdrop(hazeState, 8.dp, 0.012f)
-            .clip(podShape)
-            // Website material: dark translucent base, liquid fill, ambient tint and gloss.
-            .glassOnly { background(Color(0xFF0E0E18).copy(.34f)) }
-            .glassOnly { background(Brush.linearGradient(listOf(Color.White.copy(.14f),Color.White.copy(.04f),Color(0xFF141222).copy(.38f)))) }
-            .glassOnly { background(Brush.radialGradient(listOf(podA.copy(.16f),Color.Transparent),radius=460f,center=androidx.compose.ui.geometry.Offset(70f,70f))) }
-            .glassOnly { background(Brush.radialGradient(listOf(podB.copy(.14f),Color.Transparent),radius=360f,center=androidx.compose.ui.geometry.Offset(330f,120f))) }
-            .glassOnly { background(Brush.radialGradient(listOf(podC.copy(.12f),Color.Transparent),radius=420f,center=androidx.compose.ui.geometry.Offset(220f,180f))) }
-            .glassOnly { background(Brush.radialGradient(listOf(Color.White.copy(.23f),Color.Transparent),radius=250f,center=androidx.compose.ui.geometry.Offset(100f,-35f))) }
-            .glassOnly { border(1.dp,Brush.verticalGradient(listOf(Color.White.copy(.42f),Color.White.copy(.17f),Color.White.copy(.07f))),podShape) }
-            .combinedClickable(onClick=expand,onLongClick=openQueue)
-            .padding(start=13.dp,end=18.dp,top=13.dp,bottom=13.dp),
-        verticalAlignment=Alignment.CenterVertically
+        Modifier.widthIn(max = 390.dp).fillMaxWidth().height(64.dp)
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .hazeChild(state = hazeState) {
+                blurRadius = 18.dp
+                backgroundColor = Color.Transparent
+                noiseFactor = 0f
+                inputScale = HazeInputScale.Fixed(0.66f)
+            }
+            .clip(shape)
+            .background(Color(0xFF202024).copy(alpha = .86f))
+            .border(1.dp, Color.White.copy(alpha = .20f), shape)
+            .combinedClickable(onClick = expand, onLongClick = openQueue)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val rotation = androidx.compose.animation.core.rememberInfiniteTransition(label="mini-artwork-spin").animateFloat(
-            initialValue=0f, targetValue=360f,
-            animationSpec=androidx.compose.animation.core.infiniteRepeatable(
-                animation=tween(9000, easing=androidx.compose.animation.core.LinearEasing)
-            ), label="mini-artwork-rotation"
-        ).value
-        var progress by remember(player) { mutableFloatStateOf(0f) }
-        LaunchedEffect(player) {
-            while (true) {
-                val duration = player.duration
-                progress = if (duration > 0L && duration != androidx.media3.common.C.TIME_UNSET)
-                    (player.currentPosition.toFloat() / duration.toFloat()).coerceIn(0f,1f) else 0f
-                kotlinx.coroutines.delay(180)
-            }
-        }
-        Box(Modifier.size(52.dp), contentAlignment=Alignment.Center) {
+        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Artwork(track.artwork, 42)
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val stroke = 2.6.dp.toPx()
-                drawArc(
-                    color=Color.White.copy(.13f), startAngle=-90f, sweepAngle=360f,
-                    useCenter=false, style=androidx.compose.ui.graphics.drawscope.Stroke(width=stroke)
-                )
-                if (progress > 0f) drawArc(
-                    brush=Brush.sweepGradient(listOf(podA,podB,podC,podA)),
-                    startAngle=-90f, sweepAngle=360f*progress,
-                    useCenter=false, style=androidx.compose.ui.graphics.drawscope.Stroke(
-                        width=stroke, cap=androidx.compose.ui.graphics.StrokeCap.Round
-                    )
-                )
-            }
-            Box(Modifier.size(44.dp).border(1.2.dp,Color.White.copy(.22f),CircleShape).padding(2.dp)
-                .clip(CircleShape).background(Color.White.copy(.08f)), contentAlignment=Alignment.Center) {
-                Box(Modifier.size(40.dp).graphicsLayer { rotationZ = if(playing) rotation else 0f }) {
-                    Artwork(track.artwork,40)
-                }
+                val stroke = 2.dp.toPx()
+                drawArc(color = Color.White.copy(alpha = .20f), startAngle = -90f, sweepAngle = 360f,
+                    useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+                drawArc(color = Color.White, startAngle = -90f, sweepAngle = progress * 360f,
+                    useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
         }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.width(metaWidth).padding(vertical=1.dp)) {
-            Text(track.title,color=White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
-            Text(track.artist,color=Muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = Color.White.copy(alpha = .70f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(14.dp))
-        Box(Modifier.size(34.dp).shadow(5.dp,CircleShape).clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color.White,Color(0xFFE5E0F0),Color(0xFFCFCBE0))))
-            .clickable(onClick=toggle),contentAlignment=Alignment.Center) {
-            Icon(if(playing)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,"Play or pause",tint=Color(0xFF171522),modifier=Modifier.size(21.dp))
-        }
-        Spacer(Modifier.width(4.dp))
-        Row(
-            Modifier.padding(start=5.dp).height(22.dp),
-            horizontalArrangement=Arrangement.spacedBy(5.dp),
-            verticalAlignment=Alignment.CenterVertically
-        ) {
-            val options = listOf(
-                "purple" to Color(0xFFA855F7),
-                "electric" to Color(0xFF38BDF8),
-                "emerald" to Color(0xFF34D399),
-                "warm" to Color(0xFFFB923C)
-            )
-            options.forEach { (name, color) ->
-                Box(
-                    Modifier.size(if(activeAtmosphere==name) 13.dp else 11.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                        .border(if(activeAtmosphere==name) 1.5.dp else 0.7.dp, Color.White.copy(.8f), CircleShape)
-                        .clickable { onAtmosphere(name) }
-                )
-            }
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = .14f))
+            .clickable(onClick = toggle), contentAlignment = Alignment.Center) {
+            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = "Play or pause", tint = Color.White, modifier = Modifier.size(25.dp))
         }
     }
 }
-
 
 @Composable private fun LiquidQueueSheet(player:ExoPlayer, library:List<LocalTrack>, palette:Triple<Color,Color,Color>, hazeState:HazeState, close:()->Unit) {
     var queueRevision by remember { mutableIntStateOf(0) }
